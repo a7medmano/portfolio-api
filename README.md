@@ -65,4 +65,8 @@ docker run -p 8080:8080 -e DATABASE_URL=... -e CONTACT_ADMIN_KEY=... portfolio-a
 
 ## Deploy on Render
 
-`render.yaml` describes the web service (Docker) and the Postgres database.
+`render.yaml` describes the web service (Docker). `DATABASE_URL` is set in the
+Render dashboard rather than the file, so the credential stays out of the repository.
+
+The Postgres database lives on Neon (free tier, project `portfolio-api`, region
+`eu-central-1`), because a Render workspace can only hold one active free-tier database.
