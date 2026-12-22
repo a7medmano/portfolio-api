@@ -1,0 +1,28 @@
+name: Keep API awake
+
+# Render spins a Free web service down after 15 minutes without inbound traffic.
+# A ping every 10 minutes keeps portfolio-api running, so visitors never wait
+# for the ~1 minute cold start.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    name: Ping health endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Curl /health
+        run: |
+          code=$(curl -sS --max-time 60 -o /tmp/health.json -w '%{http_code}' https://portfolio-api-s0v7.onrender.com/health)
+          cat /tmp/health.json || true
+          if [ "$code" != "200" ]; then
+            echo "::error::Health check returned HTTP $code instead of 200"
+            exit 1
+          fi
