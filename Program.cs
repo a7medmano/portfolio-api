@@ -97,6 +97,9 @@ app.Use(async (ctx, next) =>
     if (HttpMethods.IsHead(ctx.Request.Method))
     {
         ctx.Request.Method = HttpMethods.Get;
+        // Routing has already picked an endpoint by now, so drop it and let it match again
+        // as a GET; the body is written to a null stream so only the headers go out.
+        ctx.SetEndpoint(null);
         ctx.Features.Set<IHttpResponseBodyFeature>(new StreamResponseBodyFeature(Stream.Null));
     }
     await next();

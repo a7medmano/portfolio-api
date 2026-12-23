@@ -265,10 +265,8 @@ public static partial class ContactEndpoints
         if (!leadingPlus && number.Length == 11 && number.StartsWith("01", StringComparison.Ordinal))
             return "+20" + number[1..];
 
-        // Local mobile without the trunk zero: 1xxxxxxxxx -> +201xxxxxxxxx.
-        if (!leadingPlus && number.Length == 10 && number.StartsWith('1'))
-            return "+20" + number;
-
+        // A bare ten-digit number is not a local Egyptian mobile: the local form carries its
+        // trunk zero (01xxxxxxxxx) and anything else must say +20 or 00 explicitly.
         // Any other Egyptian local number written with its trunk zero: 0xxxxxxxxx -> +20xxxxxxxxx.
         if (!leadingPlus && number.StartsWith('0') && number.Length is >= 9 and <= 11)
             return "+20" + number[1..];
