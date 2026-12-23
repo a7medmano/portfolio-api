@@ -9,7 +9,7 @@ namespace PortfolioApi.Endpoints;
 
 public static partial class ContactEndpoints
 {
-    [GeneratedRegex(@"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$")]
+    [GeneratedRegex(@"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)*\.[A-Za-z]{2,}$")]
     private static partial Regex EmailPattern();
 
     public static void MapContactEndpoints(this WebApplication app)
@@ -57,7 +57,8 @@ public static partial class ContactEndpoints
             return Results.Problem(
                 title: "Too many requests",
                 detail: $"The contact form accepts five messages every ten minutes. Try again in {budget.ResetSeconds} seconds.",
-                statusCode: StatusCodes.Status429TooManyRequests);
+                statusCode: StatusCodes.Status429TooManyRequests,
+                extensions: new Dictionary<string, object?> { ["traceId"] = http.TraceIdentifier });
         }
 
         var message = new ContactMessage
@@ -169,7 +170,8 @@ public static partial class ContactEndpoints
         }
         else if (raw.Contains('@'))
         {
-            if (raw.Length > 180 || !EmailPattern().IsMatch(raw))
+            // A TLD of one letter or a bracketed IP literal can never receive mail.
+            if (raw.Length > 180 || raw.Contains('[') || raw.Contains(']') || !EmailPattern().IsMatch(raw))
                 errors["email"] = new[] { "Enter a valid email address or phone number." };
             else
             {
@@ -215,12 +217,26 @@ public static partial class ContactEndpoints
 
         foreach (var ch in raw)
         {
-            if (char.IsDigit(ch))
+            // char.IsDigit is true for every Unicode digit, so Arabic-Indic numerals were
+            // accepted and stored as-is: a number nobody can dial. Map the two Arabic digit
+            // ranges to ASCII, and treat any other non-ASCII digit as not-a-phone-number.
+            var digit = ch switch
             {
-                digits.Append(ch);
+                >= '\u0660' and <= '\u0669' => (char)('0' + (ch - '\u0660')), // ٠١٢٣٤٥٦٧٨٩
+                >= '\u06F0' and <= '\u06F9' => (char)('0' + (ch - '\u06F0')), // ۰۱۲۳۴۵۶۷۸۹
+                >= '0' and <= '9' => ch,
+                _ => '\0'
+            };
+
+            if (digit != '\0')
+            {
+                digits.Append(digit);
                 seenDigit = true;
                 continue;
             }
+
+            if (char.IsDigit(ch))
+                return null; // some other script's digits: not a dialable number
 
             if (ch is ' ' or '-' or '(' or ')' or '.' or '\u00A0' or '/')
                 continue;
@@ -262,15 +278,40 @@ public static partial class ContactEndpoints
 
         var normalized = "+" + number;
 
-        // Egypt: +20 followed by a real subscriber number, nine or ten digits.
-        if (normalized.StartsWith("+20", StringComparison.Ordinal) && !EgyptianNumber().IsMatch(normalized))
-            return null;
+        // Only a real Egyptian mobile passes: +20, then 1, then 0/1/2/5, then eight digits.
+        // That rejects all-zeros, arbitrary ten-digit numbers and everything else that merely
+        // had the right number of digits.
+        if (normalized.StartsWith("+20", StringComparison.Ordinal))
+        {
+            if (!EgyptianMobile().IsMatch(normalized))
+                return null;
+            if (IsDegenerate(normalized))
+                return null;
+            return normalized;
+        }
 
-        return normalized;
+        return null;
     }
 
-    [GeneratedRegex(@"^\+20[1-9]\d{8,9}$")]
-    private static partial Regex EgyptianNumber();
+    [GeneratedRegex(@"^\+201[0125]\d{8}$")]
+    private static partial Regex EgyptianMobile();
+
+    /// <summary>All the same digit, or a straight run up or down: not a real number.</summary>
+    private static bool IsDegenerate(string number)
+    {
+        var digits = number.TrimStart('+');
+        if (digits.Distinct().Count() == 1)
+            return true;
+
+        var ascending = true;
+        var descending = true;
+        for (var i = 1; i < digits.Length; i++)
+        {
+            if (digits[i] - digits[i - 1] != 1) ascending = false;
+            if (digits[i] - digits[i - 1] != -1) descending = false;
+        }
+        return ascending || descending;
+    }
 
     private static string? HashClient(string? ip)
     {

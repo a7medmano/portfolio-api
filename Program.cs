@@ -1,6 +1,7 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using PortfolioApi.Data;
 using PortfolioApi.Endpoints;
@@ -88,6 +89,18 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+
+// The other five services answer HEAD on their GET routes; this one refused it with 405.
+// Route a HEAD as a GET and throw the body away.
+app.Use(async (ctx, next) =>
+{
+    if (HttpMethods.IsHead(ctx.Request.Method))
+    {
+        ctx.Request.Method = HttpMethods.Get;
+        ctx.Features.Set<IHttpResponseBodyFeature>(new StreamResponseBodyFeature(Stream.Null));
+    }
+    await next();
+});
 
 // Response headers every browser should see on every answer.
 app.Use(async (ctx, next) =>
