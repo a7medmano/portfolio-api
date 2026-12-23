@@ -29,7 +29,7 @@ public sealed class ContactLimits
         {
             entry.AbsoluteExpirationRelativeToNow = Window;
             return new Bucket(now, 0);
-        });
+        })!;
 
         var reset = Math.Max(0, (int)Math.Ceiling((window.StartedAt + Window - now).TotalSeconds));
         if (window.Count >= AcceptedPerWindow)

@@ -48,6 +48,45 @@ submissions that fill the hidden `website` honeypot field.
 Migrations run automatically at startup (with retries), and the initial content is seeded
 once when the content tables are empty.
 
+## Tests
+
+`api.Tests` hosts the API in process (`WebApplicationFactory`) and runs it against an in-memory
+database, one per test, so a row one test wrote can never be the reason another test passes. The
+rows a test needs are seeded by the test, which keeps the expectation readable next to the assertion.
+
+```bash
+dotnet test api.Tests/PortfolioApi.Tests.csproj
+```
+
+31 tests, each naming the failure it would catch:
+
+- **Health and root** (`HealthTests`): the root's contract; HEAD answering 200 with no body instead
+  of 405; `/health` reporting the database rather than a blind "ok"; `/health/ready` answering 200.
+- **Database unreachable** (`UnreachableDatabaseTests`): the same API with a Postgres connection
+  string pointing at a closed port, through the real provider. `/health` stays 200 and says "down"
+  so the platform does not kill the container, `/health/ready` answers 503 "degraded", and a content
+  request answers instead of hanging.
+- **Content** (`ContentTests`): the whole-page payload; the Arabic fields and the array fields
+  surviving the round trip; sort order; the featured filter; an unknown slug answering 404 with the
+  slug it was given; grouped and flat skills; service bullets; CORS allowing the site's origin and
+  refusing a stranger's.
+- **Contact** (`ContactTests`): the message landing with the fields that were sent; a local mobile
+  stored as `+201113098718`; four contacts that could never be answered refused with a field error
+  and no row; short messages refused; the honeypot answering 202 and storing nothing; the sixth
+  accepted message in the window refused with `Retry-After` and the table still holding five rows;
+  the thirty-first attempt refused by the route limiter; the messages route refusing without the
+  admin key; listing, the unread filter, marking read, and an unknown id answering 404.
+
+What these tests do not cover, so nobody reads more into them than is there:
+
+- **No Postgres.** The startup tasks run migrations, and there is no database here to migrate, so the
+  host skips them when the environment is `Testing` (the one place the tests change how the app runs;
+  production never uses that name). Migrations themselves are therefore untested by CI.
+- **`?category=` is untested.** It filters with `EF.Functions.ILike`, which only Npgsql translates, so
+  the in-memory provider cannot exercise it. The endpoint's other filters are covered.
+- **The in-memory provider enforces nothing.** The unique index on `projects.slug` and the column
+  length limits are Postgres's job; a value too long for a column passes here.
+
 ## Run locally
 
 ```bash
