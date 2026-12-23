@@ -53,8 +53,7 @@ builder.Services.AddRateLimiter(options =>
         response.Headers["RateLimit-Remaining"] = "0";
         response.Headers["RateLimit-Reset"] = retry.ToString();
         response.Headers["RateLimit-Policy"] = "5;w=600";
-        response.ContentType = "application/problem+json";
-        await response.WriteAsJsonAsync(new
+        var body = System.Text.Json.JsonSerializer.Serialize(new
         {
             type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
             title = "Too many requests",
@@ -62,7 +61,9 @@ builder.Services.AddRateLimiter(options =>
             detail = $"The contact form accepts five messages every ten minutes. Try again in {retry} seconds.",
             instance = context.HttpContext.Request.Path.Value,
             traceId = context.HttpContext.TraceIdentifier
-        }, ct);
+        });
+        response.ContentType = "application/problem+json";
+        await response.WriteAsync(body, ct);
     };
     options.AddPolicy("contact", context => RateLimitPartition.GetFixedWindowLimiter(
         // Cloudflare sits in front of this service, so the caller's address is CF-Connecting-IP;
