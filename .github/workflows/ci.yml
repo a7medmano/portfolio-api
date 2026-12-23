@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: "10.0.x"
 
       # Restoring through the test project pulls the API in as a project reference, so one restore
       # covers both. A bare `dotnet restore` in this folder fails: two projects, no solution.

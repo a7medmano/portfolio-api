@@ -1,6 +1,6 @@
 # Portfolio API
 
-ASP.NET Core 8 minimal API with PostgreSQL (EF Core) behind Ahmed Ali's portfolio site.
+ASP.NET Core 11 minimal API with PostgreSQL (EF Core) behind Ahmed Ali's portfolio site.
 It stores contact-form messages and serves the content the site shows (projects, skills, services)
 so that content lives in a database instead of hard-coded templates.
 
