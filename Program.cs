@@ -40,8 +40,36 @@ builder.Services.AddCors(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // A refusal has to tell the caller when to come back: a bare 429 with no body and no
+    // Retry-After leaves a client guessing.
+    options.OnRejected = async (context, ct) =>
+    {
+        var response = context.HttpContext.Response;
+        var retry = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var after)
+            ? (int)Math.Ceiling(after.TotalSeconds)
+            : 600;
+        response.Headers.RetryAfter = retry.ToString();
+        response.Headers["RateLimit-Limit"] = "5";
+        response.Headers["RateLimit-Remaining"] = "0";
+        response.Headers["RateLimit-Reset"] = retry.ToString();
+        response.Headers["RateLimit-Policy"] = "5;w=600";
+        response.ContentType = "application/problem+json";
+        await response.WriteAsJsonAsync(new
+        {
+            type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+            title = "Too many requests",
+            status = StatusCodes.Status429TooManyRequests,
+            detail = $"The contact form accepts five messages every ten minutes. Try again in {retry} seconds.",
+            instance = context.HttpContext.Request.Path.Value,
+            traceId = context.HttpContext.TraceIdentifier
+        }, ct);
+    };
     options.AddPolicy("contact", context => RateLimitPartition.GetFixedWindowLimiter(
-        partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        // Cloudflare sits in front of this service, so the caller's address is CF-Connecting-IP;
+        // the socket address would be the edge.
+        partitionKey: context.Request.Headers["CF-Connecting-IP"].ToString() is { Length: > 0 } cf
+            ? cf
+            : context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         factory: _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 5,
@@ -54,6 +82,20 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+
+// Response headers every browser should see on every answer.
+app.Use(async (ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["Referrer-Policy"] = "no-referrer";
+    h["X-Frame-Options"] = "DENY";
+    h["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
+    if (!ctx.Request.Path.StartsWithSegments("/swagger"))
+        h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    await next();
+});
+
 app.UseExceptionHandler();
 app.UseCors("site");
 app.UseRateLimiter();
