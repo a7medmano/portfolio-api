@@ -26,7 +26,7 @@ builder.Services.AddSingleton<PortfolioApi.Endpoints.ContactLimits>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownNetworks.Clear();
+    options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
 });
 
@@ -129,9 +129,15 @@ app.MapHealthEndpoints();
 app.MapContentEndpoints();
 app.MapContactEndpoints();
 
-await StartupTasks.InitializeAsync(app);
+// The test host replaces the database and seeds its own rows, so migrations and seeding are
+// skipped when the environment is Testing. Production never uses that name.
+if (!app.Environment.IsEnvironment("Testing"))
+    await StartupTasks.InitializeAsync(app);
 
 app.Run();
+
+/// <summary>The entry point, named so the test project can host it in process.</summary>
+public partial class Program { }
 
 /// <summary>The browser origins allowed to call this API.</summary>
 public static class SiteOrigins

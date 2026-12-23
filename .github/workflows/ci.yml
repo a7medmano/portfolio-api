@@ -1,0 +1,36 @@
+name: CI
+
+# The API a visitor's browser actually calls: build it, then run the tests that prove what it
+# answers. A red run blocks a merge, so every check here has to be one that can fail.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      # Restoring through the test project pulls the API in as a project reference, so one restore
+      # covers both. A bare `dotnet restore` in this folder fails: two projects, no solution.
+      - name: Restore
+        run: dotnet restore api.Tests/PortfolioApi.Tests.csproj
+
+      - name: Build
+        run: dotnet build api.Tests/PortfolioApi.Tests.csproj --no-restore --configuration Release -warnaserror
+
+      - name: Test
+        run: dotnet test api.Tests/PortfolioApi.Tests.csproj --no-build --configuration Release --logger "console;verbosity=normal"

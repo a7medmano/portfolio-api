@@ -261,15 +261,18 @@ public static partial class ContactEndpoints
             leadingPlus = true;
         }
 
-        // Egyptian local mobile form: 01xxxxxxxxx -> +201xxxxxxxxx.
-        if (!leadingPlus && number.Length == 11 && number.StartsWith("01", StringComparison.Ordinal))
-            return "+20" + number[1..];
-
-        // A bare ten-digit number is not a local Egyptian mobile: the local form carries its
-        // trunk zero (01xxxxxxxxx) and anything else must say +20 or 00 explicitly.
-        // Any other Egyptian local number written with its trunk zero: 0xxxxxxxxx -> +20xxxxxxxxx.
+        // An Egyptian number written with its trunk zero: 01xxxxxxxxx -> 201xxxxxxxxx, and any
+        // other 0xxxxxxxxx -> 20xxxxxxxxx. A bare ten-digit number is not a local Egyptian mobile,
+        // so it is not treated as one.
+        //
+        // This used to return early, which skipped the checks below: "00000000000" was accepted and
+        // stored as +200000000000, a contact nobody could ever answer. It now becomes international
+        // here and has to pass the same mobile check as every other number.
         if (!leadingPlus && number.StartsWith('0') && number.Length is >= 9 and <= 11)
-            return "+20" + number[1..];
+        {
+            number = "20" + number[1..];
+            leadingPlus = true;
+        }
 
         if (number.Length < 8 || number.Length > 15)
             return null;
