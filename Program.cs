@@ -119,6 +119,9 @@ app.Use(async (ctx, next) =>
 });
 
 app.UseExceptionHandler();
+// Routing runs explicitly here so the HEAD rewrite above happens first: WebApplication would
+// otherwise insert UseRouting before it and the method change would arrive too late.
+app.UseRouting();
 app.UseCors("site");
 app.UseRateLimiter();
 
