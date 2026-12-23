@@ -29,6 +29,16 @@ public class Project
     public string? ImageUrl { get; set; }
     public string? LiveUrl { get; set; }
     public string? RepoUrl { get; set; }
+    // Added for the portfolio content wiring. All nullable or empty-by-default so
+    // existing rows and the contact endpoint are untouched.
+    public string? SummaryAr { get; set; }
+    public string? AltText { get; set; }
+    public string? AltTextAr { get; set; }
+    public string? AriaLabel { get; set; }
+    public string? AriaLabelAr { get; set; }
+    public string[] FeaturesEn { get; set; } = Array.Empty<string>();
+    public string[] FeaturesAr { get; set; } = Array.Empty<string>();
+    public string? PreviewUrl { get; set; }
     public bool Featured { get; set; }
     public int? Year { get; set; }
     public int SortOrder { get; set; }

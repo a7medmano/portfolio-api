@@ -41,6 +41,14 @@ public class AppDbContext : DbContext
             e.Property(x => x.Description).HasMaxLength(4000).IsRequired();
             e.Property(x => x.Category).HasMaxLength(80).IsRequired();
             e.Property(x => x.TechStack).HasColumnType("text[]");
+            e.Property(x => x.SummaryAr).HasMaxLength(600);
+            e.Property(x => x.AltText).HasMaxLength(300);
+            e.Property(x => x.AltTextAr).HasMaxLength(300);
+            e.Property(x => x.AriaLabel).HasMaxLength(200);
+            e.Property(x => x.AriaLabelAr).HasMaxLength(200);
+            e.Property(x => x.FeaturesEn).HasColumnType("text[]");
+            e.Property(x => x.FeaturesAr).HasColumnType("text[]");
+            e.Property(x => x.PreviewUrl).HasMaxLength(500);
             e.Property(x => x.ImageUrl).HasMaxLength(500);
             e.Property(x => x.LiveUrl).HasMaxLength(500);
             e.Property(x => x.RepoUrl).HasMaxLength(500);

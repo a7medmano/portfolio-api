@@ -80,6 +80,22 @@ namespace PortfolioApi.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AltText")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("AltTextAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("AriaLabel")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("AriaLabelAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -93,6 +109,14 @@ namespace PortfolioApi.Migrations
                     b.Property<bool>("Featured")
                         .HasColumnType("boolean");
 
+                    b.Property<string[]>("FeaturesAr")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.Property<string[]>("FeaturesEn")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("ImageUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -102,6 +126,10 @@ namespace PortfolioApi.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<string>("RepoUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PreviewUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
@@ -121,6 +149,10 @@ namespace PortfolioApi.Migrations
                     b.Property<string[]>("TechStack")
                         .IsRequired()
                         .HasColumnType("text[]");
+
+                    b.Property<string>("SummaryAr")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
 
                     b.Property<string>("Title")
                         .IsRequired()

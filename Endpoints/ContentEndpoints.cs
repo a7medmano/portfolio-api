@@ -91,6 +91,14 @@ public static class ContentEndpoints
         imageUrl = p.ImageUrl,
         liveUrl = p.LiveUrl,
         repoUrl = p.RepoUrl,
+        summaryAr = p.SummaryAr,
+        alt = p.AltText,
+        altAr = p.AltTextAr,
+        ariaLabel = p.AriaLabel,
+        ariaLabelAr = p.AriaLabelAr,
+        features = p.FeaturesEn,
+        featuresAr = p.FeaturesAr,
+        previewUrl = p.PreviewUrl,
         featured = p.Featured,
         year = p.Year
     };
