@@ -23,6 +23,9 @@ public static class HealthEndpoints
                 status = "ok",
                 service = "portfolio-api",
                 version = "1.0.0",
+                // The runtime the container is actually on, not the one the csproj asks for: after a
+                // framework upgrade those two can disagree, and only the deployed process knows.
+                runtime = Environment.Version.ToString(),
                 time = DateTimeOffset.UtcNow,
                 database = databaseUp ? "up" : "down"
             });
