@@ -26,6 +26,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.Message).HasMaxLength(4000).IsRequired();
             e.Property(x => x.Source).HasMaxLength(60);
             e.Property(x => x.ClientHash).HasMaxLength(64);
+            e.Property(x => x.ContactKind).HasMaxLength(10);
             e.HasIndex(x => x.CreatedAt);
         });
 

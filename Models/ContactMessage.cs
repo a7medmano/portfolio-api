@@ -11,6 +11,8 @@ public class ContactMessage
     public string Message { get; set; } = string.Empty;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public bool IsRead { get; set; }
+    /// <summary>How to reach the sender: "email" or "phone". Null on rows written before this existed.</summary>
+    public string? ContactKind { get; set; }
     public string? Source { get; set; }
     public string? ClientHash { get; set; }
 }

@@ -32,14 +32,16 @@ public static partial class ContactEndpoints
         if (!string.IsNullOrWhiteSpace(request.Website))
             return Results.Accepted(value: new { received = true });
 
-        var errors = Validate(request);
+        var errors = Validate(request, out var contact, out var contactKind);
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
 
         var message = new ContactMessage
         {
-            Name = request.Name!.Trim(),
-            Email = request.Email!.Trim().ToLowerInvariant(),
+            // Name is optional: an absent name is stored empty, never invented from the address.
+            Name = request.Name?.Trim() ?? string.Empty,
+            Email = contact!,
+            ContactKind = contactKind,
             Subject = string.IsNullOrWhiteSpace(request.Subject) ? null : request.Subject.Trim(),
             Message = request.Message!.Trim(),
             CreatedAt = DateTimeOffset.UtcNow,
@@ -50,13 +52,14 @@ public static partial class ContactEndpoints
         db.ContactMessages.Add(message);
         await db.SaveChangesAsync(cancellationToken);
 
-        logger.LogInformation("Contact message {Id} stored from {Email}", message.Id, message.Email);
+        logger.LogInformation("Contact message {Id} stored from {Kind} {Contact}", message.Id, message.ContactKind, message.Email);
 
         return Results.Created($"/api/contact/messages/{message.Id}", new
         {
             id = message.Id,
             receivedAt = message.CreatedAt,
-            message = "Thanks, your message is in. Ahmed will reply by email."
+            contactKind = message.ContactKind,
+            message = "Thanks, your message is in. Ahmed will get back to you."
         });
     }
 
@@ -89,6 +92,7 @@ public static partial class ContactEndpoints
                 message = m.Message,
                 createdAt = m.CreatedAt,
                 isRead = m.IsRead,
+                contactKind = m.ContactKind,
                 source = m.Source
             })
         });
@@ -113,19 +117,51 @@ public static partial class ContactEndpoints
         return Results.Ok(new { id = message.Id, isRead = message.IsRead });
     }
 
-    private static Dictionary<string, string[]> Validate(ContactRequest request)
+    private static Dictionary<string, string[]> Validate(
+        ContactRequest request,
+        out string? contact,
+        out string? contactKind)
     {
         var errors = new Dictionary<string, string[]>();
+        contact = null;
+        contactKind = null;
 
-        if (string.IsNullOrWhiteSpace(request.Name))
-            errors["name"] = new[] { "Name is required." };
-        else if (request.Name.Trim().Length < 2 || request.Name.Trim().Length > 100)
-            errors["name"] = new[] { "Name must be between 2 and 100 characters." };
+        // Name is optional. When it is given it still has to be a usable length.
+        if (!string.IsNullOrWhiteSpace(request.Name))
+        {
+            var name = request.Name.Trim();
+            if (name.Length < 2 || name.Length > 100)
+                errors["name"] = new[] { "Name must be between 2 and 100 characters." };
+        }
 
-        if (string.IsNullOrWhiteSpace(request.Email))
-            errors["email"] = new[] { "Email is required." };
-        else if (request.Email.Trim().Length > 180 || !EmailPattern().IsMatch(request.Email.Trim()))
-            errors["email"] = new[] { "Enter a valid email address." };
+        // One field, either an email address or a phone number. The API decides which;
+        // it never trusts a flag from the browser about what the visitor typed.
+        var raw = request.Email?.Trim();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            errors["email"] = new[] { "An email address or phone number is required." };
+        }
+        else if (raw.Contains('@'))
+        {
+            if (raw.Length > 180 || !EmailPattern().IsMatch(raw))
+                errors["email"] = new[] { "Enter a valid email address or phone number." };
+            else
+            {
+                contact = raw.ToLowerInvariant();
+                contactKind = "email";
+            }
+        }
+        else
+        {
+            var phone = NormalizePhone(raw);
+            if (phone is null)
+                errors["email"] = new[] { "Enter a valid email address or phone number." };
+            else
+            {
+                contact = phone;
+                contactKind = "phone";
+            }
+        }
 
         if (!string.IsNullOrWhiteSpace(request.Subject) && request.Subject.Trim().Length > 150)
             errors["subject"] = new[] { "Subject must be 150 characters or fewer." };
@@ -140,6 +176,76 @@ public static partial class ContactEndpoints
         return errors;
     }
 
+    /// <summary>
+    /// Turns whatever a person typed into one stored form: digits only, a leading +, and
+    /// Egypt's local 01xxxxxxxxx shape mapped to +201xxxxxxxxx. Returns null when the number
+    /// cannot be a real one, so it is rejected the same way a bad email address is.
+    /// </summary>
+    private static string? NormalizePhone(string raw)
+    {
+        var digits = new StringBuilder(raw.Length);
+        var leadingPlus = false;
+        var seenDigit = false;
+
+        foreach (var ch in raw)
+        {
+            if (char.IsDigit(ch))
+            {
+                digits.Append(ch);
+                seenDigit = true;
+                continue;
+            }
+
+            if (ch is ' ' or '-' or '(' or ')' or '.' or '\u00A0' or '/')
+                continue;
+
+            if (ch == '+' && !seenDigit && digits.Length == 0 && !leadingPlus)
+            {
+                leadingPlus = true;
+                continue;
+            }
+
+            return null; // a letter or other punctuation: not a phone number
+        }
+
+        var number = digits.ToString();
+        if (number.Length == 0)
+            return null;
+
+        // International prefix written as 00.
+        if (!leadingPlus && number.StartsWith("00", StringComparison.Ordinal))
+        {
+            number = number[2..];
+            leadingPlus = true;
+        }
+
+        // Egyptian local mobile form: 01xxxxxxxxx -> +201xxxxxxxxx.
+        if (!leadingPlus && number.Length == 11 && number.StartsWith("01", StringComparison.Ordinal))
+            return "+20" + number[1..];
+
+        // Local mobile without the trunk zero: 1xxxxxxxxx -> +201xxxxxxxxx.
+        if (!leadingPlus && number.Length == 10 && number.StartsWith('1'))
+            return "+20" + number;
+
+        // Any other Egyptian local number written with its trunk zero: 0xxxxxxxxx -> +20xxxxxxxxx.
+        if (!leadingPlus && number.StartsWith('0') && number.Length is >= 9 and <= 11)
+            return "+20" + number[1..];
+
+        if (number.Length < 8 || number.Length > 15)
+            return null;
+
+        var normalized = "+" + number;
+
+        // Egypt: +20 followed by a real subscriber number, nine or ten digits.
+        if (normalized.StartsWith("+20", StringComparison.Ordinal) && !EgyptianNumber().IsMatch(normalized))
+            return null;
+
+        return normalized;
+    }
+
+    [GeneratedRegex(@"^\+20[1-9]\d{8,9}$")]
+    private static partial Regex EgyptianNumber();
+
     private static string? HashClient(string? ip)
     {
         if (string.IsNullOrWhiteSpace(ip))
@@ -152,7 +258,9 @@ public static partial class ContactEndpoints
 
 public sealed class ContactRequest
 {
+    /// <summary>Optional. An absent name is stored empty.</summary>
     public string? Name { get; set; }
+    /// <summary>An email address or a phone number; the API works out which.</summary>
     public string? Email { get; set; }
     public string? Subject { get; set; }
     public string? Message { get; set; }
