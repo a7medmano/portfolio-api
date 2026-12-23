@@ -19,6 +19,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure(3)));
 
 builder.Services.AddProblemDetails();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<PortfolioApi.Endpoints.ContactLimits>();
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
@@ -49,16 +51,16 @@ builder.Services.AddRateLimiter(options =>
             ? (int)Math.Ceiling(after.TotalSeconds)
             : 600;
         response.Headers.RetryAfter = retry.ToString();
-        response.Headers["RateLimit-Limit"] = "5";
+        response.Headers["RateLimit-Limit"] = "30";
         response.Headers["RateLimit-Remaining"] = "0";
         response.Headers["RateLimit-Reset"] = retry.ToString();
-        response.Headers["RateLimit-Policy"] = "5;w=600";
+        response.Headers["RateLimit-Policy"] = "30;w=600";
         var body = System.Text.Json.JsonSerializer.Serialize(new
         {
             type = "https://tools.ietf.org/html/rfc9110#section-15.5.10",
             title = "Too many requests",
             status = StatusCodes.Status429TooManyRequests,
-            detail = $"The contact form accepts five messages every ten minutes. Try again in {retry} seconds.",
+            detail = $"Too many attempts on the contact form. Try again in {retry} seconds.",
             instance = context.HttpContext.Request.Path.Value,
             traceId = context.HttpContext.TraceIdentifier
         });
@@ -73,7 +75,10 @@ builder.Services.AddRateLimiter(options =>
             : context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         factory: _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = 5,
+            // Attempts, not accepted messages: a visitor who mistypes their address a few
+            // times must not lose the ability to send. Accepted submissions are capped at
+            // five per window inside the endpoint (ContactLimits).
+            PermitLimit = 30,
             Window = TimeSpan.FromMinutes(10),
             QueueLimit = 0,
             AutoReplenishment = true

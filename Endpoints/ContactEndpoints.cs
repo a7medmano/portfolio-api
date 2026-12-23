@@ -25,6 +25,7 @@ public static partial class ContactEndpoints
         ContactRequest request,
         AppDbContext db,
         HttpContext http,
+        ContactLimits limits,
         ILogger<Program> logger,
         CancellationToken cancellationToken)
     {
@@ -32,9 +33,32 @@ public static partial class ContactEndpoints
         if (!string.IsNullOrWhiteSpace(request.Website))
             return Results.Accepted(value: new { received = true });
 
+        // The budget is on every answer, including a validation refusal, so a client can see
+        // where it stands before it is blocked.
+        var caller = http.Request.Headers["CF-Connecting-IP"].ToString() is { Length: > 0 } cf
+            ? cf
+            : http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        var before = limits.Peek(caller);
+        http.Response.Headers["RateLimit-Limit"] = ContactLimits.AcceptedPerWindow.ToString();
+        http.Response.Headers["RateLimit-Remaining"] = before.Remaining.ToString();
+        http.Response.Headers["RateLimit-Reset"] = before.ResetSeconds.ToString();
+        http.Response.Headers["RateLimit-Policy"] = $"{ContactLimits.AcceptedPerWindow};w={(int)ContactLimits.Window.TotalSeconds}";
+
         var errors = Validate(request, out var contact, out var contactKind);
         if (errors.Count > 0)
             return Results.ValidationProblem(errors);
+
+        // Only a message that would actually be stored counts against the five per window.
+        var budget = limits.TryAccept(caller);
+        http.Response.Headers["RateLimit-Remaining"] = budget.Remaining.ToString();
+        if (!budget.Allowed)
+        {
+            http.Response.Headers.RetryAfter = budget.ResetSeconds.ToString();
+            return Results.Problem(
+                title: "Too many requests",
+                detail: $"The contact form accepts five messages every ten minutes. Try again in {budget.ResetSeconds} seconds.",
+                statusCode: StatusCodes.Status429TooManyRequests);
+        }
 
         var message = new ContactMessage
         {
@@ -54,13 +78,15 @@ public static partial class ContactEndpoints
 
         logger.LogInformation("Contact message {Id} stored from {Kind} {Contact}", message.Id, message.ContactKind, message.Email);
 
-        return Results.Created($"/api/contact/messages/{message.Id}", new
+        // No Location header: the only route that serves a single message needs an admin
+        // key, so advertising it would point clients at a 404.
+        return Results.Json(new
         {
             id = message.Id,
             receivedAt = message.CreatedAt,
             contactKind = message.ContactKind,
             message = "Thanks, your message is in. Ahmed will get back to you."
-        });
+        }, statusCode: StatusCodes.Status201Created);
     }
 
     private static async Task<IResult> ListAsync(
