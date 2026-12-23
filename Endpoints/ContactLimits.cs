@@ -28,7 +28,7 @@ public sealed class ContactLimits
         var window = _cache.GetOrCreate(key, entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = Window;
-            return new Window(now, 0);
+            return new Bucket(now, 0);
         });
 
         var reset = Math.Max(0, (int)Math.Ceiling((window.StartedAt + Window - now).TotalSeconds));
@@ -43,16 +43,16 @@ public sealed class ContactLimits
     /// <summary>What the caller has left, without spending anything.</summary>
     public (int Remaining, int ResetSeconds) Peek(string caller)
     {
-        if (!_cache.TryGetValue(Key(caller), out Window? window) || window is null)
+        if (!_cache.TryGetValue(Key(caller), out Bucket? window) || window is null)
             return (AcceptedPerWindow, (int)Window.TotalSeconds);
 
         var reset = Math.Max(0, (int)Math.Ceiling((window.StartedAt + Window - DateTimeOffset.UtcNow).TotalSeconds));
         return (Math.Max(0, AcceptedPerWindow - window.Count), reset == 0 ? (int)Window.TotalSeconds : reset);
     }
 
-    private sealed class Window
+    private sealed class Bucket
     {
-        public Window(DateTimeOffset startedAt, int count)
+        public Bucket(DateTimeOffset startedAt, int count)
         {
             StartedAt = startedAt;
             Count = count;
