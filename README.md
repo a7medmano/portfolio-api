@@ -4,6 +4,11 @@ ASP.NET Core 11 minimal API with PostgreSQL (EF Core) behind Ahmed Ali's portfol
 It stores contact-form messages and serves the content the site shows (projects, skills, services)
 so that content lives in a database instead of hard-coded templates.
 
+## Live
+
+- Base URL: https://portfolio-api-s0v7.onrender.com
+- `GET /health` reports the runtime and whether Postgres answers
+
 ## Endpoints
 
 | Method | Path | Description |
