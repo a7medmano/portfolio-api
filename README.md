@@ -42,6 +42,8 @@ The API applies its migrations and seeds the site content on first boot.
 
 **Getting an account without an SMTP server:** email delivery is switched off when
 `EMAIL_SMTP_HOST` is empty, so the six-digit code is written to the API log instead of being sent.
+That is a development convenience and a deployment warning: a public instance should set the SMTP
+variables, because until it does the codes are readable in its own log.
 Register, then read it back:
 
 ```bash
@@ -121,7 +123,7 @@ tracked.
 | `JWT_SIGNING_KEY` | yes | HMAC key for access tokens, 32 bytes or more. The API refuses to boot without it. |
 | `ADMIN_EMAILS` | no | Comma separated addresses that become administrators when they register. |
 | `GOOGLE_CLIENT_IDS` | no | Comma separated OAuth client ids. Empty disables Google sign-in. |
-| `EMAIL_SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `EMAIL_FROM` | prod | SMTP delivery. A production host refuses to boot without a host rather than silently dropping codes. |
+| `EMAIL_SMTP_HOST` / `_PORT` / `_USER` / `_PASSWORD` / `EMAIL_FROM` | strongly recommended | SMTP delivery. Without a host the API still boots, warns at every start, and writes the codes to the service log instead of sending them. |
 | `CORS_ORIGINS` | no | Comma separated browser origins. |
 | `CONTACT_ADMIN_KEY` | yes for the inbox | The key the unversioned inbox route wants. |
 | `PORT` | no | Bind port injected by Render. |
