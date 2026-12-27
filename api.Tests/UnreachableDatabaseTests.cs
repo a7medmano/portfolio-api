@@ -85,6 +85,12 @@ public sealed class UnreachableDatabaseFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("ConnectionStrings__Default",
             "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2;Command Timeout=2;Pooling=false");
         Environment.SetEnvironmentVariable("CONTACT_ADMIN_KEY", ApiFactory.AdminKey);
+        // Every factory sets its own auth configuration: the host refuses to boot without a signing
+        // key, and a test host must not depend on another test having set one first.
+        Environment.SetEnvironmentVariable("JWT_SIGNING_KEY", ApiFactory.SigningKey);
+        Environment.SetEnvironmentVariable("ADMIN_EMAILS", ApiFactory.AdminEmail);
+        Environment.SetEnvironmentVariable("GOOGLE_CLIENT_IDS", ApiFactory.GoogleClientId);
+        Environment.SetEnvironmentVariable("EMAIL_SMTP_HOST", null);
 
         builder.UseEnvironment("Testing");
         builder.ConfigureTestServices(services =>
