@@ -12,15 +12,19 @@ namespace PortfolioApi.Endpoints;
 /// </summary>
 public sealed class ContactLimits
 {
+    /// <summary>How many messages one caller may store per window.</summary>
     public const int AcceptedPerWindow = 5;
+    /// <summary>How long one window lasts.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
 
     private readonly IMemoryCache _cache;
 
+    /// <summary>Creates the counter over the host's cache.</summary>
     public ContactLimits(IMemoryCache cache) => _cache = cache;
 
     private static string Key(string caller) => $"contact-accepted:{caller}";
 
+    /// <summary>Spends one accepted message for a caller, or refuses when the budget is gone.</summary>
     public (bool Allowed, int Remaining, int ResetSeconds) TryAccept(string caller)
     {
         var key = Key(caller);
