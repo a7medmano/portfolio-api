@@ -2,6 +2,7 @@ using Npgsql;
 
 namespace PortfolioApi.Data;
 
+/// <summary>Resolves the Postgres connection string from whichever form the host provides.</summary>
 public static class DatabaseConnection
 {
     /// <summary>
@@ -30,6 +31,7 @@ public static class DatabaseConnection
             "No database configured. Set DATABASE_URL (postgres://...) or ConnectionStrings__Default.");
     }
 
+    /// <summary>Converts a `postgres://user:pass@host/db?sslmode=...` URL into the Npgsql key/value form.</summary>
     public static string FromUrl(string url)
     {
         if (!url.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
