@@ -37,6 +37,9 @@ builder.Services.AddCors(options =>
         .WithOrigins(allowedOrigins)
         .AllowAnyHeader()
         .AllowAnyMethod()
+        // A cross-origin response hides every header the API does not name here, so the
+        // browser could not read Retry-After and the site had to guess the wait.
+        .WithExposedHeaders("Retry-After", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "RateLimit-Policy")
         .SetPreflightMaxAge(TimeSpan.FromHours(10)));
 });
 
