@@ -8,6 +8,7 @@ namespace PortfolioApi.Seed;
 /// </summary>
 public static class SeedData
 {
+    /// <summary>The services the site starts with.</summary>
     public static readonly Service[] Services =
     {
         new()
@@ -39,6 +40,7 @@ public static class SeedData
         }
     };
 
+    /// <summary>The projects the site starts with, taken from the live portfolio.</summary>
     public static readonly Project[] Projects =
     {
         new()
@@ -241,6 +243,7 @@ public static class SeedData
         }
     };
 
+    /// <summary>The skill list, as categories and names.</summary>
     public static readonly (string Category, string[] Names)[] Skills =
     {
         ("Frontend", new[]

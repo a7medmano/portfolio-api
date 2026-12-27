@@ -3,8 +3,10 @@ using PortfolioApi.Data;
 
 namespace PortfolioApi.Seed;
 
+/// <summary>Work the API does once at boot: migrate, seed, backfill.</summary>
 public static class StartupTasks
 {
+    /// <summary>Applies migrations and seeds an empty database; skipped in the Testing environment.</summary>
     public static async Task InitializeAsync(WebApplication app)
     {
         using var scope = app.Services.CreateScope();

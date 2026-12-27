@@ -1,7 +1,8 @@
 name: CI
 
-# The API a visitor's browser actually calls: build it, then run the tests that prove what it
-# answers. A red run blocks a merge, so every check here has to be one that can fail.
+# The API a visitor's browser actually calls: build it, run the tests that prove what it answers,
+# build the image that ships it, and publish the artefact a deploy would use. A red run blocks a
+# merge, so every check here has to be one that can fail.
 
 on:
   push:
@@ -11,6 +12,11 @@ on:
 
 permissions:
   contents: read
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
 
 jobs:
   build-and-test:
@@ -34,3 +40,57 @@ jobs:
 
       - name: Test
         run: dotnet test api.Tests/PortfolioApi.Tests.csproj --no-build --configuration Release --logger "console;verbosity=normal"
+
+  image:
+    name: Build the container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: build-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      # Built, not pushed: there is no registry credential in this repository, and Render builds the
+      # same Dockerfile from the branch it deploys.
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          load: true
+          tags: portfolio-api:ci
+
+      - name: Prove the image starts and answers liveness
+        run: |
+          docker run -d --name api -p 8080:8080 \
+            -e JWT_SIGNING_KEY="ci-signing-key-that-is-long-enough-0123456789" \
+            -e ConnectionStrings__Default="Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2" \
+            portfolio-api:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health/live; then exit 0; fi
+            sleep 2
+          done
+          docker logs api
+          exit 1
+
+  publish:
+    name: Publish the deployment artefact
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: build-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "11.0.x"
+
+      - name: Publish
+        run: dotnet publish PortfolioApi.csproj --configuration Release --output publish /p:UseAppHost=false
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-api
+          path: publish
+          retention-days: 14

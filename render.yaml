@@ -12,5 +12,19 @@ services:
         sync: false
       - key: CONTACT_ADMIN_KEY
         generateValue: true
+      # The API refuses to boot without a signing key, so the blueprint generates one per service
+      # instead of leaving it to be remembered at deploy time.
+      - key: JWT_SIGNING_KEY
+        generateValue: true
+      - key: ADMIN_EMAILS
+        sync: false
+      - key: GOOGLE_CLIENT_IDS
+        sync: false
+      - key: EMAIL_SMTP_HOST
+        sync: false
+      - key: EMAIL_SMTP_USER
+        sync: false
+      - key: EMAIL_SMTP_PASSWORD
+        sync: false
       - key: CORS_ORIGINS
         value: https://ahmedali.is-a.dev,https://www.ahmedali.is-a.dev,https://ahmed-ali-delta.vercel.app,https://ahmed-portfolio-angular.vercel.app,http://localhost:4200,http://localhost:3000,http://localhost:5173

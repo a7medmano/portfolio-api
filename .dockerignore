@@ -1,7 +1,9 @@
 bin/
 obj/
 .git/
+.github/
 .vs/
 .vscode/
 *.user
 api.Tests/
+docs/
