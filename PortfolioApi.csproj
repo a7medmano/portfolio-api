@@ -7,6 +7,11 @@
     <RootNamespace>PortfolioApi</RootNamespace>
     <AssemblyName>PortfolioApi</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <Version>2.0.0</Version>
+    <!-- Every public type is part of the contract this API publishes, so a public member without
+         a summary is a build warning rather than a thing reviewers have to notice by eye. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
   <!-- The test project lives inside this folder, so the web project must not compile its files. -->
@@ -17,7 +22,20 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Asp.Versioning.Http" Version="10.2.3" />
+    <PackageReference Include="Google.Apis.Auth" Version="1.80.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+    <!-- Google.Apis.Auth pulls Microsoft.Bcl.Cryptography 10.0.2, which carries a high-severity
+         advisory (CVE-2026-128145). Pinned forward to the patched line rather than leaving a
+         known-vulnerable package in a production image. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.1" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+    <PackageReference Include="Serilog.AspNetCore" Version="11.0.1" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.2" />
+    <PackageReference Include="Serilog.Enrichers.Environment" Version="3.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
