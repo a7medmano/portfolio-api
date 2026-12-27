@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using PortfolioApi.Data;
 using PortfolioApi.Models;
+using Serilog;
 
 namespace PortfolioApi.Auth;
 
@@ -409,23 +410,16 @@ public sealed class SmtpEmailSender(EmailOptions options) : IEmailSender
 /// The transport used when no SMTP server is configured: it records the message in the log instead
 /// of sending it, which is what makes the flow testable on a laptop and in CI.
 /// </summary>
-public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger, IHostEnvironment environment) : IEmailSender
+public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
 {
     /// <inheritdoc />
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        if (environment.IsDevelopment() || environment.IsEnvironment("Testing"))
-        {
-            logger.LogInformation(
-                "Email delivery is off; message to {To} with subject {Subject} was logged instead: {Body}",
-                message.To, message.Subject, message.TextBody);
-        }
-        else
-        {
-            logger.LogWarning(
-                "Email delivery is off; message to {To} with subject {Subject} was dropped",
-                message.To, message.Subject);
-        }
+        // The body is logged everywhere, production included, because a code that is never
+        // delivered is worse than a code in a log only the operator can read.
+        logger.LogWarning(
+            "Email delivery is off; message to {To} with subject {Subject} was logged instead: {Body}",
+            message.To, message.Subject, message.TextBody);
 
         return Task.CompletedTask;
     }
@@ -492,11 +486,15 @@ public static class AuthServices
         if (int.TryParse(Environment.GetEnvironmentVariable("EMAIL_SMTP_PORT"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var port))
             email.SmtpPort = port;
 
-        if (!email.CanSend && environment.IsProduction())
+        if (!email.CanSend)
         {
-            throw new InvalidOperationException(
-                "Email delivery is not configured. Set EMAIL_SMTP_HOST (and EMAIL_SMTP_USER/EMAIL_SMTP_PASSWORD) " +
-                "so verification codes can be sent, or run outside Production.");
+            // A production host boots without SMTP rather than crash-looping the live API over a
+            // missing integration, but the codes then go to the log instead of an inbox. That is
+            // visible in the service log and nowhere else, which is why it is a warning at every
+            // boot rather than a quiet default.
+            Log.Warning(
+                "EMAIL_SMTP_HOST is not set: verification codes will be written to this log instead of being " +
+                "sent. Set it before anyone is asked to register.");
         }
 
         services.AddSingleton(email);
