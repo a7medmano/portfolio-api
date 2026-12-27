@@ -7,11 +7,13 @@ using PortfolioApi.Models;
 
 namespace PortfolioApi.Endpoints;
 
+/// <summary>The contact form: the one route on this API a stranger can write to.</summary>
 public static partial class ContactEndpoints
 {
     [GeneratedRegex(@"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)*\.[A-Za-z]{2,}$")]
     private static partial Regex EmailPattern();
 
+    /// <summary>Maps the unversioned contact routes the deployed site calls.</summary>
     public static void MapContactEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/contact");
@@ -324,20 +326,27 @@ public static partial class ContactEndpoints
     }
 }
 
+/// <summary>What a visitor submits from the contact form.</summary>
 public sealed class ContactRequest
 {
     /// <summary>Optional. An absent name is stored empty.</summary>
     public string? Name { get; set; }
     /// <summary>An email address or a phone number; the API works out which.</summary>
     public string? Email { get; set; }
+    /// <summary>Optional subject line, at most 150 characters.</summary>
     public string? Subject { get; set; }
+    /// <summary>The message itself, 10 to 2000 characters.</summary>
     public string? Message { get; set; }
+    /// <summary>Which page the form was sent from; defaults to "portfolio".</summary>
     public string? Source { get; set; }
+    /// <summary>The honeypot: a hidden field only a script fills in.</summary>
     public string? Website { get; set; }
 }
 
+/// <summary>The shared secret that gates the message inbox.</summary>
 public static class AdminKey
 {
+    /// <summary>Whether the request carries the configured key, compared in constant time.</summary>
     public static bool IsAuthorized(HttpContext http)
     {
         var expected = Environment.GetEnvironmentVariable("CONTACT_ADMIN_KEY");
